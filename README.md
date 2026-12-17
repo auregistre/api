@@ -40,6 +40,28 @@ The client has no dependency, ships as ESM and runs on Node 18 or newer. It only
 builds the addresses, reads refusals as problem documents and follows pages, so
 `curl` works just as well.
 
+## MCP server
+
+The same data answers AI agents as ten read-only MCP tools. The hosted server
+is `https://auregistre.fr/mcp` (Streamable HTTP, no key). The package also
+runs it on stdio:
+
+```json
+{
+  "mcpServers": {
+    "auregistre": { "command": "npx", "args": ["-y", "auregistre", "mcp"] }
+  }
+}
+```
+
+The stdio server answers `initialize` and `tools/list` itself, from
+[`mcp/tools.json`](mcp/tools.json), and runs each call on
+`https://auregistre.fr/mcp`. [`llms-install.md`](llms-install.md) gives the
+setup for each kind of client. The server is listed in the official MCP
+registry as `fr.auregistre/auregistre`, and on Glama:
+
+[![auregistre MCP server](https://glama.ai/mcp/servers/auregistre/api/badges/card.svg)](https://glama.ai/mcp/servers/auregistre/api)
+
 ## Endpoints
 
 | Address | Answers |

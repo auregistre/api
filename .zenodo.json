@@ -1,0 +1,27 @@
+{
+	"title": "auregistre: dated history of French companies (BODACC, INPI)",
+	"upload_type": "software",
+	"description": "<p>Official zero-dependency client and MCP server for the <a href=\"https://auregistre.fr/api\">auregistre API</a>: dated changes and insolvency judgments of French companies read from the official gazette (BODACC), filed accounts fiscal year by fiscal year (INPI ratios), and the count of insolvency openings over time. No key, no account.</p><p>Figures come from public sources under the Licence Ouverte; republish them with the BODACC and the retrieval date named.</p>",
+	"creators": [
+		{
+			"name": "auregistre"
+		}
+	],
+	"keywords": [
+		"BODACC",
+		"SIREN",
+		"French companies",
+		"insolvency",
+		"open data",
+		"Model Context Protocol"
+	],
+	"access_right": "open",
+	"license": "MIT",
+	"related_identifiers": [
+		{
+			"identifier": "https://auregistre.fr/api",
+			"relation": "isDocumentedBy",
+			"resource_type": "other"
+		}
+	]
+}
