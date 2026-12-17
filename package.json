@@ -1,7 +1,7 @@
 {
 	"name": "auregistre",
-	"version": "0.1.1",
-	"description": "What changed in a French company, and when. Official zero-dependency client for the auregistre API.",
+	"version": "0.1.2",
+	"description": "What changed in a French company, and when. Official zero-dependency client and MCP server for the auregistre API.",
 	"keywords": [
 		"siren",
 		"bodacc",
@@ -11,7 +11,9 @@
 		"open-data",
 		"timeline",
 		"insolvency",
-		"entreprise"
+		"entreprise",
+		"mcp",
+		"model-context-protocol"
 	],
 	"homepage": "https://github.com/auregistre/api#readme",
 	"bugs": {
@@ -32,10 +34,15 @@
 	},
 	"main": "./index.js",
 	"types": "./index.d.ts",
+	"bin": {
+		"auregistre": "./bin/auregistre.js"
+	},
 	"files": [
 		"index.js",
 		"index.d.ts",
 		"openapi.json",
+		"bin/",
+		"mcp/",
 		"README.md",
 		"LICENSE"
 	],
@@ -45,5 +52,6 @@
 	"sideEffects": false,
 	"scripts": {
 		"test": "node --test test/*.test.js"
-	}
+	},
+	"mcpName": "fr.auregistre/auregistre"
 }

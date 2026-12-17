@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you report a fact read here, cite the BODACC announcement and the retrieval date given in each answer. To cite the client and MCP server as a whole, use this entry."
+title: "auregistre: dated history of French companies (BODACC, INPI)"
+type: software
+authors:
+  - name: "auregistre"
+    website: "https://auregistre.fr"
+url: "https://auregistre.fr/api"
+repository-code: "https://github.com/auregistre/api"
+abstract: "Official zero-dependency client and MCP server for the auregistre API: dated changes and insolvency judgments of French companies from the official gazette (BODACC), filed accounts by fiscal year (INPI), and the insolvency barometer."
+keywords:
+  - BODACC
+  - SIREN
+  - French companies
+  - insolvency
+  - open data
+  - Model Context Protocol
+license: MIT
