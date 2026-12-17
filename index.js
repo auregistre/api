@@ -140,6 +140,34 @@ export async function financials(siren, options) {
 }
 
 /**
+ * The officers of one company, and the insolvencies of the OTHER companies
+ * each of them is registered for. At most five officers, the latest
+ * administration the register keeps.
+ */
+export async function officers(siren, options) {
+	const nine = String(siren).replace(/[\s.-]/g, '');
+	return json(address(ask(options).baseUrl, `/api/company/${nine}`), options);
+}
+
+/** The grants the ADEME (the French ecological transition agency) awarded one company, most recent first. */
+export async function grants(siren, options) {
+	const nine = String(siren).replace(/[\s.-]/g, '');
+	return json(address(ask(options).baseUrl, `/api/company/${nine}/grants`), options);
+}
+
+/** The State aid the European Commission transparency register lists for one company. */
+export async function stateAid(siren, options) {
+	const nine = String(siren).replace(/[\s.-]/g, '');
+	return json(address(ask(options).baseUrl, `/api/company/${nine}/state-aid`), options);
+}
+
+/** The dated entries and exits of one company in the public certification registers. */
+export async function certifications(siren, options) {
+	const nine = String(siren).replace(/[\s.-]/g, '');
+	return json(address(ask(options).baseUrl, `/api/company/${nine}/certifications`), options);
+}
+
+/**
  * How many companies one watch call takes.
  *
  * The API keeps the first twenty and drops the rest WITHOUT SAYING SO, because

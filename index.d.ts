@@ -330,3 +330,18 @@ export declare function insolvencies(
 
 /** The machine-readable contract this client was written against. */
 export declare function openapi(options?: Options): Promise<Record<string, unknown>>;
+
+/** The answer of the officers, grants, state-aid and certifications addresses: the API envelope and the rows it documents. */
+export interface CompanyRecord extends Envelope {
+	siren: string;
+	[key: string]: unknown;
+}
+
+/** The officers of one company and the insolvencies of the other companies each of them is registered for. */
+export declare function officers(siren: string | number, options?: Options): Promise<CompanyRecord>;
+/** The grants the ADEME awarded one company, most recent first. */
+export declare function grants(siren: string | number, options?: Options): Promise<CompanyRecord>;
+/** The State aid the European Commission transparency register lists for one company. */
+export declare function stateAid(siren: string | number, options?: Options): Promise<CompanyRecord>;
+/** The dated entries and exits of one company in the public certification registers. */
+export declare function certifications(siren: string | number, options?: Options): Promise<CompanyRecord>;

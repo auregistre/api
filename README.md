@@ -30,7 +30,7 @@ npm install auregistre
 ```
 
 ```js
-import { timeline, financials, changes, insolvencies, ApiError } from 'auregistre';
+import { timeline, financials, changes, insolvencies, officers, grants, stateAid, certifications, ApiError } from 'auregistre';
 
 const doctolib = await timeline('794 598 813');
 const accounts = await financials('794 598 813');
@@ -54,9 +54,26 @@ runs it on stdio:
 }
 ```
 
-The stdio server answers `initialize` and `tools/list` itself, from
-[`mcp/tools.json`](mcp/tools.json), and runs each call on
-`https://auregistre.fr/mcp`. [`llms-install.md`](llms-install.md) gives the
+`auregistre mcp` runs each tool in this package. The code is
+[`mcp/run.js`](mcp/run.js): it checks the arguments against the schema in
+[`mcp/tools.json`](mcp/tools.json), calls the source, writes the answer and
+adds the citation. Every answer carries `fait`, `source`, `date` and
+`empreinte`, the SHA-256 of the canonical JSON of the first three.
+
+| Tool | Reads |
+| --- | --- |
+| `get_french_company_siren` | `recherche-entreprises.api.gouv.fr`, sole traders and persons left out |
+| `get_french_company_profile` | `recherche-entreprises.api.gouv.fr`, sole traders and persons left out |
+| `get_french_company_timeline` | `GET /api/company/{siren}/timeline` |
+| `get_french_company_financials` | `GET /api/company/{siren}/financials` |
+| `get_french_company_announcements` | `GET /api/changes` |
+| `get_french_company_insolvency_trend` | `GET /api/insolvencies`, by department or trade |
+| `get_french_company_ademe_grants` | `GET /api/company/{siren}/grants` |
+| `get_french_company_state_aid` | `GET /api/company/{siren}/state-aid` |
+| `get_french_company_certifications` | `GET /api/company/{siren}/certifications` |
+| `get_french_company_officers_insolvencies` | `GET /api/company/{siren}` |
+
+[`llms-install.md`](llms-install.md) gives the
 setup for each kind of client. The server is listed in the official MCP
 registry as `fr.auregistre/auregistre`, and on Glama:
 
@@ -68,6 +85,10 @@ registry as `fr.auregistre/auregistre`, and on Glama:
 | --- | --- |
 | `GET /api/company/{siren}/timeline` | Every recorded change for one company, and its insolvency judgments |
 | `GET /api/company/{siren}/financials` | The accounts it filed, fiscal year by fiscal year: revenue, margins, net income, thirteen INPI ratios |
+| `GET /api/company/{siren}` | Its officers, and the insolvencies of the other companies each runs |
+| `GET /api/company/{siren}/grants` | The grants the ADEME awarded it |
+| `GET /api/company/{siren}/state-aid` | The State aid the European Commission register lists for it |
+| `GET /api/company/{siren}/certifications` | Its dated entries and exits in public certification registers |
 | `GET /api/changes?siren={a,b,c}&since={date}` | What the gazette published on companies you already track |
 | `GET /api/insolvencies` | Insolvency openings in France, twelve months against the twelve before |
 | `GET /api/insolvencies/department/{code}` | The same barometer, for one department |
