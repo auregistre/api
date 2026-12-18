@@ -1,5 +1,7 @@
 # auregistre
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25330313.svg)](https://doi.org/10.5281/zenodo.25330313)
+
 **What changed in a French company, and when.**
 
 Most company-data services publish the name, the address and the share capital
