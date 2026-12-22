@@ -13,7 +13,7 @@ export const REGISTER = { nom: 'Recherche d entreprises (French state register)'
 const SEARCH = `${REGISTER.url}/search`;
 
 const COMPANIES_PER_NAME = 5;
-const ROWS_READ_PER_NAME = 20;
+export const ROWS_READ_PER_NAME = 25;
 const PERSON_FORM = /^[12]/;
 const NINE_DIGITS = /^\d{9}$/;
 /** Legal forms dropped from the words searched: "Danone SA" is Danone. */
@@ -76,26 +76,51 @@ const companyOfRow = (row) => {
 		name: row.nom_complet,
 		city: text(seat.libelle_commune),
 		postcode: text(seat.code_postal),
-		active: row.etat_administratif === 'A',
-		created: text(row.date_creation)
+		active: row.etat_administratif === 'A' ? true : row.etat_administratif === 'C' ? false : null,
+		created: text(row.date_creation),
+		establishments: Number.isInteger(row.nombre_etablissements) ? row.nombre_etablissements : null
 	};
 };
 
-/** Up to five companies whose name or acronym holds every word asked. */
+/** The first five, but the last place goes to the largest company left out: five small namesakes must not hide the group. */
+function chosen(found) {
+	const size = (company) => company.establishments ?? 0;
+	const head = found.slice(0, COMPANIES_PER_NAME);
+	const [largest] = found.slice(COMPANIES_PER_NAME).sort((a, b) => size(b) - size(a));
+	if (!largest || size(largest) <= Math.max(...head.map(size))) return head;
+	return [...head.slice(0, -1), largest];
+}
+
+/** Up to five companies whose name or acronym holds every word asked, and how many more do. */
 export async function companiesNamed(name, options) {
 	const wanted = searchedWords(name);
 	const rows = await search({ q: wanted.join(' '), minimal: 'true', include: 'siege', per_page: String(ROWS_READ_PER_NAME) }, options);
-	return rows
+	const found = rows
 		.filter(showable)
 		.filter((row) => {
 			const held = new Set(words(`${row.nom_complet} ${row.sigle ?? ''}`));
 			return wanted.every((w) => held.has(w));
 		})
-		.slice(0, COMPANIES_PER_NAME)
 		.map(companyOfRow);
+	const companies = chosen(found);
+	return { companies, more: found.length - companies.length };
 }
 
 const pageSlug = (name, siren) => `${words(name).join('-')}-${siren}`;
+
+/**
+ * Among these SIREN, the ones whose name is withheld: a person's legal form, a
+ * unit the register does not publish, and any it did not answer for. One
+ * reading after the other: the register limits calls per address.
+ */
+export async function unnamedAmong(sirens, options) {
+	const unnamed = new Set();
+	for (const siren of sirens) {
+		const profile = await profileOf(siren, options).catch(() => null);
+		if (!profile) unnamed.add(siren);
+	}
+	return unnamed;
+}
 
 /** The identity of one company today, or null when it is a person, unpublished or unknown. */
 export async function profileOf(siren, options) {

@@ -33,6 +33,7 @@ function assertFact(answer) {
 	assert.notEqual(answer.isError, true, answer.content?.[0]?.text);
 	const { fait, source, date, empreinte } = answer.structuredContent;
 	assert.equal(empreinte, fingerprint({ fait, source, date }));
+	assert.ok(answer.content[0].text.includes(`Cite as: ${answer.structuredContent.cite}\n`));
 	assert.match(answer.content[0].text, /Source: .+ read on \d{4}-\d{2}-\d{2}\. Fingerprint sha256:[0-9a-f]{64}/);
 }
 
@@ -52,6 +53,8 @@ const ROW = (over = {}) => ({
 test('sirenOf takes the written forms and refuses the rest', () => {
 	assert.equal(sirenOf('794 598 813'), '794598813');
 	assert.equal(sirenOf('794.598.813'), '794598813');
+	assert.equal(sirenOf('794 598 813 00015'), '794598813');
+	assert.equal(sirenOf('FR31794598813'), '794598813');
 	assert.equal(sirenOf('000000000'), null);
 	assert.equal(sirenOf('12345'), null);
 	assert.equal(sirenOf(undefined), null);
@@ -69,7 +72,7 @@ test('get_french_company_siren reads the register, without sole traders or perso
 });
 
 test('get_french_company_siren refuses a SIREN, a one-letter name, and says when nothing matches', async () => {
-	assert.match((await call('get_french_company_siren', { name: '794598813' }, {})).answer.content[0].text, /already a SIREN/);
+	assert.match((await call('get_french_company_siren', { name: '794598813' }, {})).answer.content[0].text, /already a company number/);
 	const short = await call('get_french_company_siren', { name: 'x' }, {});
 	assert.equal(short.answer.isError, true);
 	assert.equal(short.urls.length, 0);
@@ -96,17 +99,17 @@ test('get_french_company_timeline reads the REST timeline and keeps the envelope
 	const body = {
 		siren: '552081317',
 		legal_name: 'EDF',
-		timeline: [{ field: 'share_capital', label: 'Share capital', changes: 1, first_known: { date: '2008-04-02', value: '1 €' }, current: { date: '2023-10-15', value: '2 €' }, history: [] }],
+		timeline: [{ field: 'share_capital', label: 'Share capital', changes: 1, first_known: { date: '2008-04-02', value: '1 €' }, current: { date: '2023-10-15', value: '2 €' }, history: [{ date: '2008-04-02', value: '1 €' }, { date: '2023-10-15', value: '2 €' }] }],
 		proceedings: [{ date: '2026-07-22', title: 'Jugement d ouverture', status: 'receivership' }],
 		insolvency: { status: 'receivership', since: '2026-07-22' },
 		...ENVELOPE
 	};
-	const { answer, urls } = await call('get_french_company_timeline', { siren: '552081317' }, { '/api/company/552081317/timeline': body });
+	const { answer, urls } = await call('get_french_company_timeline', { siren: '552081317' }, { '/api/company/552081317/timeline': body, 'recherche-entreprises': { results: [ROW({ siren: '552081317' })] } });
 	assertFact(answer);
 	assert.equal(urls[0], 'https://auregistre.fr/api/company/552081317/timeline');
 	assert.equal(answer.structuredContent.fait.attribution, undefined);
 	assert.equal(answer.structuredContent.date, '2026-12-17');
-	assert.match(answer.content[0].text, /Share capital: 2 € since 2023-10-15/);
+	assert.match(answer.content[0].text, /2023-10-15 {2}2 € {2}\(current\)/);
 	assert.match(answer.content[0].text, /Insolvency now: receivership since 2026-07-22/);
 });
 
@@ -159,9 +162,12 @@ test('get_french_company_certifications lists register events with their proof',
 
 test('get_french_company_officers_insolvencies reads the company address', async () => {
 	const body = { siren: '794598813', officers: [{ name: 'A B', role: 'Gérant', insolvency_history: { count: 1, companies: [{ name: 'X', siren: '123456789', procedure: 'judicial_liquidation', date: '2020-01-01', url: 'https://u' }] } }], ...ENVELOPE };
-	const { answer, urls } = await call('get_french_company_officers_insolvencies', { siren: '794598813' }, { '/api/company/794598813': body });
+	const { answer, urls } = await call('get_french_company_officers_insolvencies', { siren: '794598813' }, { '/api/company/794598813': body, 'recherche-entreprises': { results: [ROW()] } });
 	assertFact(answer);
-	assert.equal(urls[0], 'https://auregistre.fr/api/company/794598813');
+	assert.equal(urls[1], 'https://auregistre.fr/api/company/794598813');
+	const person = await call('get_french_company_officers_insolvencies', { siren: '794598813' }, { '/api/company/794598813': body, 'recherche-entreprises': { results: [ROW({ nature_juridique: '1000' })] } });
+	assert.equal(person.answer.isError, true);
+	assert.equal(person.urls.length, 1, 'the officers of a sole trader are not even read');
 	assert.match(answer.content[0].text, /1 other company in insolvency: X \(123456789\) judicial_liquidation on 2020-01-01/);
 });
 
@@ -198,7 +204,7 @@ test('get_french_company_insolvency_trend answers the structured trend its schem
 	assert.deepEqual(answer.structuredContent.fait.scope, { kind: 'department', code: '49', name: 'Maine-et-Loire' });
 	assert.equal(answer.structuredContent.fait.page_url, TREND.scope.page_url);
 	assert.match(answer.content[0].text, /721 openings, against 669 .* \(\+7\.8%\)/);
-	assert.deepEqual(JSON.parse(answer.content[1].text), answer.structuredContent);
+	assert.equal(answer.content.length, 1, 'the text carries every number, the JSON is not sent twice');
 });
 
 test('get_french_company_insolvency_trend reads France, a trade, and refuses both scopes at once', async () => {
@@ -219,4 +225,82 @@ test('a network failure is a tool error, not a crash', async () => {
 
 test('an unknown tool is refused', async () => {
 	assert.match((await runTool({ name: 'search_people' })).content[0].text, /Unknown tool/);
+});
+
+const PERSON = 'DUPONT Jeanne';
+const MOVE = { published_on: '2026-12-01', title: 'Modification', source: 'https://s', details: [`Départ\u00A0: ${PERSON}, Gérant`], field_changes: [{ field: 'legal_name', before: PERSON, after: 'X' }] };
+const HISTORY = {
+	siren: '552081317',
+	legal_name: PERSON,
+	city: 'ROUBAIX',
+	timeline: [
+		{ field: 'legal_name', label: 'Legal name', changes: 1, history: [{ date: '2020-01-01', value: PERSON }] },
+		{ field: 'share_capital', label: 'Share capital', changes: 39, history: Array.from({ length: 40 }, (_, i) => ({ date: '2020-01-01', value: `v${i}` })) }
+	],
+	proceedings: [{ date: '2021-04-14', title: 'Liquidation', appointee: { office: 'SELARL ALPHA', person: PERSON } }],
+	insolvency: null,
+	trademarks: [{ name: PERSON, number: '1' }],
+	...ENVELOPE
+};
+const register = (over) => ({ results: [ROW({ siren: '552081317', ...over })] });
+
+test('a sole trader is never named, in the text or in the fact, whether the register says so or stays silent', async () => {
+	for (const answered of [register({ nature_juridique: '1000' }), [503, {}]]) {
+		const timeline = await call('get_french_company_timeline', { siren: '552081317' }, { '/timeline': HISTORY, 'recherche-entreprises': answered });
+		const watched = { since: '2026-11-22', companies: [{ siren: '552081317', legal_name: PERSON, city: 'ROUBAIX', changes: [MOVE] }], ...ENVELOPE };
+		const announcements = await call('get_french_company_announcements', { siren: ['552081317'] }, { '/api/changes': watched, 'recherche-entreprises': answered });
+		for (const { answer } of [timeline, announcements]) {
+			assertFact(answer);
+			assert.doesNotMatch(JSON.stringify(answer), /DUPONT|ROUBAIX/);
+			assert.match(answer.content[0].text, /name and address are not served here/);
+		}
+		assert.match(timeline.answer.content[0].text, /2021-04-14 Liquidation/);
+	}
+});
+
+test('a company keeps its name, not the persons its announcements carry', async () => {
+	const watched = { since: '2026-11-22', companies: [{ siren: '552081317', legal_name: 'EDF', changes: [{ ...MOVE, field_changes: [] }] }], ...ENVELOPE };
+	const { answer } = await call('get_french_company_announcements', { siren: ['552081317'] }, { '/api/changes': watched, 'recherche-entreprises': register() });
+	assert.doesNotMatch(JSON.stringify(answer), /DUPONT/);
+	assert.match(answer.content[0].text, /EDF[\s\S]*Départ, Gérant/);
+});
+
+test('a long field is cut with its count, and comes whole when asked', async () => {
+	const routes = { '/timeline': { ...HISTORY, legal_name: 'EDF' }, 'recherche-entreprises': register() };
+	const cut = (await call('get_french_company_timeline', { siren: '552081317' }, routes)).answer;
+	assert.match(cut.content[0].text, /28 intermediate values omitted: call again with field "share_capital"/);
+	assert.equal(cut.structuredContent.fait.timeline[1].history.length, 12);
+	const whole = (await call('get_french_company_timeline', { siren: '552081317', field: 'share_capital' }, routes)).answer;
+	assert.equal(whole.structuredContent.fait.timeline[0].history.length, 40);
+	assert.match((await call('get_french_company_timeline', { siren: '552081317', field: 'capital' }, {})).answer.content[0].text, /share_capital/);
+});
+
+test('the accounts give five years, name the others, and flag a filing in thousands', async () => {
+	const statements = Array.from({ length: 8 }, (_, i) => ({
+		fiscal_year: String(2025 - i),
+		fiscal_year_end: `${2025 - i}-12-31`,
+		perimeter: 'group',
+		ratios: { current_ratio: 84.6, liquidity_ratio_percent: 84.6 },
+		...(i === 1 ? { amounts_suspected_in_thousands: true } : {})
+	}));
+	const routes = { '/financials': { siren: '552081317', statements, ...ENVELOPE } };
+	const { answer } = await call('get_french_company_financials', { siren: '552081317' }, routes);
+	assert.equal(answer.structuredContent.fait.statements.length, 5);
+	assert.match(answer.content[0].text, /\(2020, 2019, 2018\): call again with years 8/);
+	assert.match(answer.content[0].text, /liquidity \(current assets\/current liabilities\) 84\.6 %/);
+	assert.equal(answer.content[0].text.match(/SUSPECT UNIT/g).length, 1);
+	assert.doesNotMatch(JSON.stringify(answer), /current_ratio/);
+	assert.match((await call('get_french_company_financials', { siren: '552081317', years: 2024 }, {})).answer.content[0].text, /from 1 to 20/);
+});
+
+test('the largest company of a name shows even ranked after the fifth', async () => {
+	const small = Array.from({ length: 6 }, (_, i) => ROW({ siren: `10000000${i}`, nombre_etablissements: 1 }));
+	const { answer } = await call('get_french_company_siren', { name: 'Doctolib' }, { 'recherche-entreprises': { results: [...small, ROW({ nombre_etablissements: 812 })] } });
+	assert.equal(answer.structuredContent.fait.companies.length, 5);
+	assert.equal(answer.structuredContent.fait.companies[4].siren, '794598813');
+	assert.match(answer.content[0].text, /2 more of the first 25/);
+});
+
+test('a day that does not exist is refused', async () => {
+	assert.match((await call('get_french_company_announcements', { siren: ['552081317'], since: '2026-02-31' }, {})).answer.content[0].text, /not a date/);
 });

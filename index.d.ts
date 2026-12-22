@@ -247,10 +247,14 @@ export interface FinancialRatios {
 	ebitda_margin_percent: number | null;
 	financial_autonomy_percent: number | null;
 	debt_ratio_percent: number | null;
+	/** Deprecated name: the value is a percentage. Use liquidity_ratio_percent. */
 	current_ratio: number | null;
+	liquidity_ratio_percent?: number | null;
 	cash_flow_to_revenue_percent: number | null;
 	debt_repayment_capacity_years: number | null;
+	/** Deprecated name: interest over EBITDA, in percent. Use interest_to_ebitda_percent. */
 	interest_coverage: number | null;
+	interest_to_ebitda_percent?: number | null;
 	working_capital_to_revenue_percent: number | null;
 	working_capital_days: number | null;
 	inventory_turnover_days: number | null;
@@ -273,6 +277,8 @@ export interface FinancialStatement {
 	ebit: Amount | null;
 	net_income: Amount | null;
 	ratios: FinancialRatios;
+	/** Present, and true, when the filing looks written in thousands of euros: about 1,000 times below the years before and after. */
+	amounts_suspected_in_thousands?: true;
 }
 
 export interface Financials extends Envelope {

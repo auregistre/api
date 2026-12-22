@@ -45,12 +45,12 @@ export function factOfBody(body, fait = Object.fromEntries(Object.entries(body).
 /** A fact read today from a source the package called itself. */
 export const factOfToday = (fait, source) => ({ fait, source, date: today() });
 
-/** The MCP tool result: the text the model reads, then the citation the licence asks for, and the same as structured content. */
-export function factResult(fact, text) {
+/** The MCP tool result: the text the model reads, the ready citation, and the same as structured content. `cite` stays out of the fingerprint. */
+export function factResult(fact, text, cite) {
 	const snapshot = JSON.parse(JSON.stringify({ fait: fact.fait, source: fact.source, date: fact.date }));
 	const empreinte = fingerprint(snapshot);
-	const citation = `Source: ${snapshot.source.nom}, ${snapshot.source.url}, read on ${snapshot.date}. Fingerprint ${empreinte} (SHA-256 of the canonical JSON of fact, source and date).`;
-	return { content: [{ type: 'text', text: `${text}\n\n${citation}` }], structuredContent: { ...snapshot, empreinte } };
+	const proof = `Source: ${snapshot.source.nom}, ${snapshot.source.url}, read on ${snapshot.date}. Fingerprint ${empreinte} (SHA-256 of the canonical JSON of fact, source and date).`;
+	return { content: [{ type: 'text', text: `${text}\n\nCite as: ${cite}\n${proof}` }], structuredContent: { ...snapshot, empreinte, cite } };
 }
 
 /** A refusal the model can read and act on. */
