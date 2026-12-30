@@ -12,7 +12,7 @@ import { BASE_URL } from '../index.js';
 export const REGISTER = { nom: 'Recherche d entreprises (French state register)', url: 'https://recherche-entreprises.api.gouv.fr' };
 const SEARCH = `${REGISTER.url}/search`;
 
-const COMPANIES_PER_NAME = 5;
+export const COMPANIES_PER_NAME = 5;
 export const ROWS_READ_PER_NAME = 25;
 const PERSON_FORM = /^[12]/;
 const NINE_DIGITS = /^\d{9}$/;
@@ -48,6 +48,15 @@ export const words = (text) =>
 const searchedWords = (name) => {
 	const all = words(name);
 	const useful = all.filter((w) => !FORMS.has(w));
+	return useful.length > 0 ? useful : all;
+};
+
+const FORM_LEFTOVERS = new Set(['s', 'a', 'se']);
+
+/** The words of a name without its legal form: "TOTAL S.A." is "Total". */
+export const nameWords = (name) => {
+	const all = searchedWords(name);
+	const useful = all.filter((w) => !FORM_LEFTOVERS.has(w));
 	return useful.length > 0 ? useful : all;
 };
 

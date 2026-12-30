@@ -63,6 +63,8 @@ adds the citation. Every answer carries `fait`, `source`, `date` and
 `empreinte`, the SHA-256 of the canonical JSON of the first three.
 `cite` is one citation ready to paste. A long timeline is cut and says so:
 `field` returns one field whole; accounts give five fiscal years, `years` more.
+A name finds a renamed company too: "Orpea" gives EMEIS, from the gazette. A
+profile says the insolvency in force, which the state register does not.
 Sole traders are never named: their legal form is read from the state register,
 and a form that cannot be read withholds the name.
 

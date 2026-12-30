@@ -4,7 +4,7 @@
     {
       "name": "get_french_company_siren",
       "title": "French company SIREN from its name",
-      "description": "SIREN of a French company from its name: up to 5 companies whose name holds every word (case, accents\nand legal form ignored), ranked by relevance, with town, establishment count, active or ceased. Call it first when\nyou only have a name; it says when more match: add a word. Then get_french_company_profile for its current state.\nNo match: isError. No tool here finds a sole trader or a company by an officer name.",
+      "description": "SIREN of a French company from its name, current or former (\"Orpea\" gives EMEIS): up to 5 whose name holds every\nword (case, accents, legal form ignored), by relevance, with town, establishment count, active or ceased. Call it\nfirst when you only have a name; more match: add a word. Then get_french_company_profile for its current state.\nNo match: isError. No tool here finds a sole trader or a company by an officer name.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -38,7 +38,7 @@
     {
       "name": "get_french_company_profile",
       "title": "French company profile today",
-      "description": "The current profile of one French company in the state register: name, legal form, head office town and\npostcode, active or ceased (with the date), creation date, main activity (NAF code and label).\nWhat changed and when: get_french_company_timeline. Only a name: get_french_company_siren.\nSole trader, unit whose identity is not public, unknown SIREN: isError, do not retry. No officers. Read daily.\nsiren: e.g. \"552081317\" (name: get_french_company_siren)",
+      "description": "The current profile of one French company in the state register: name, legal form, head office town and\npostcode, active or ceased (with the date), insolvency in force, creation date, main activity (NAF).\nWhat changed and when: get_french_company_timeline. Only a name: get_french_company_siren.\nSole trader, unit whose identity is not public, unknown SIREN: isError, do not retry. No officers. Read daily.\nsiren: e.g. \"552081317\" (name: get_french_company_siren)",
       "inputSchema": {
         "type": "object",
         "properties": {

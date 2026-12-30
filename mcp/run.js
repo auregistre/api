@@ -7,7 +7,8 @@
 import { readFileSync } from 'node:fs';
 import { ApiError, BASE_URL, MAX_WATCHED, timeline, financials, officers, grants, stateAid, certifications, changes, insolvencies } from '../index.js';
 import { factOfBody, factOfToday, factResult, toolError } from './fact.js';
-import { REGISTER, ROWS_READ_PER_NAME, companiesNamed, profileOf, unnamedAmong } from './register.js';
+import { GAZETTE, foundInGazette } from './gazette.js';
+import { COMPANIES_PER_NAME, REGISTER, ROWS_READ_PER_NAME, companiesNamed, profileOf, unnamedAmong } from './register.js';
 import { YEARS_MAX, announcementsView, citation, citationOfBody, financialsView, timelineView } from './view.js';
 
 const CATALOG = JSON.parse(readFileSync(new URL('./tools.json', import.meta.url), 'utf8'));
@@ -183,6 +184,7 @@ function announcementsText(body, url, ignored) {
 	const blocks = companies.flatMap((c) => [
 		'',
 		`## ${c.identity_withheld ? `(${c.identity_withheld})` : (c.legal_name ?? c.siren)} (SIREN ${c.siren}${c.city ? `, ${c.city}` : ''})`,
+		...line('Status', c.status_label),
 		...((c.changes ?? []).length === 0 ? ['Nothing published.'] : c.changes.map((x) => `- ${x.published_on ?? x.date} ${x.title}${(x.field_changes ?? []).map((v) => `, ${v.field} from "${v.before}" to "${v.after}"`).join('')}${(x.details ?? []).length > 0 ? `: ${x.details.join('; ')}` : ''} (${x.source})`))
 	]);
 	const moved = companies.filter((c) => (c.changes ?? []).length > 0).length;
@@ -225,13 +227,41 @@ function trendText(body, url) {
 	].join('\n');
 }
 
-function companiesText(name, { companies, more }) {
-	const rows = companies.map((c) => {
+function companiesText(name, { companies, more, gazette }) {
+	const row = (c) => {
 		const place = [c.postcode, c.city].filter(Boolean).join(' ');
 		const state = [c.active === null ? 'state unknown' : c.active ? 'active' : 'ceased', c.created ? `created ${c.created}` : '', c.establishments === null ? '' : `${c.establishments} establishment${c.establishments === 1 ? '' : 's'} ever`].filter(Boolean).join(', ');
 		return [`- ${c.siren} ${c.name}`, place].filter(Boolean).join(', ') + ` (${state})`;
-	});
-	return [`# Companies named "${name}"`, '', ...rows, '', ...(more > 0 ? [`${more} more of the first ${ROWS_READ_PER_NAME} register results carry this name: add a word to narrow it.`] : []), 'Pass the SIREN to the other tools. Several lines: check the town and the size before choosing.'].join('\n');
+	};
+	const known = (gazette ?? []).map((c) => `${row(c)}, published as "${c.published_as}", last on ${c.last_published_as}`);
+	return [
+		`# Companies named "${name}"`,
+		'',
+		...(companies.length > 0 ? companies.map(row) : ['None in the first register results.']),
+		'',
+		...(known.length > 0 ? ['## Published under this name in the official gazette', ...known, ''] : []),
+		...(gazette === null ? ['Former names could not be read this time: a renamed company may be missing.'] : []),
+		...(more > 0 ? [`${more} more of the first ${ROWS_READ_PER_NAME} register results carry this name: add a word to narrow it.`] : []),
+		'Pass the SIREN to the other tools. Several lines: check the town and the size before choosing.'
+	].join('\n');
+}
+
+/** What the gazette says of a proceeding. The register keeps a liquidated company "active" until it is struck off. */
+function insolvencyLine({ status, insolvency }) {
+	if (insolvency === 'unread') return 'Insolvency: the gazette was not read in full, nothing can be said here. Call get_french_company_timeline, field "insolvency".';
+	if (insolvency === 'none') return 'Insolvency (gazette, since 2008): none in force on record';
+	return `Insolvency (gazette): ${insolvency.status}, since ${insolvency.since}.${status === 'active' ? ' The register keeps it active until it is struck off.' : ''}`;
+}
+
+async function insolvencyOf(siren, options) {
+	try {
+		const body = await timeline(siren, options);
+		if (body.insolvency) return body.insolvency;
+		return body.coverage?.complete === true ? 'none' : 'unread';
+	} catch (error) {
+		// 404: the gazette never described this company, so no proceeding either.
+		return error instanceof ApiError && error.status === 404 ? 'none' : 'unread';
+	}
 }
 
 function profileText(p) {
@@ -243,6 +273,7 @@ function profileText(p) {
 		`Legal form: ${p.legal_form} (${p.legal_form_code})`,
 		...line('Head office', seat),
 		`Status: ${status}`,
+		insolvencyLine(p),
 		...line('Created', p.created),
 		...line('Main activity (NAF)', p.activity_code),
 		'',
@@ -277,8 +308,10 @@ const bySiren = (client, path, render, { check = oneSiren, view = (body) => body
 		fromApi(async () => ({ body: await view(await client(siren, options), asked, options), url: `${BASE_URL}/api/company/${siren}${path}` }), render)
 });
 
+const BOTH = { nom: `${REGISTER.nom} and ${GAZETTE.nom}`, url: REGISTER.url };
 const REGISTER_CITED = "Recherche d'entreprises, API de l'État (Licence Ouverte 2.0)";
-const citeRegister = (subject, page) => citation({ sources: REGISTER_CITED, subject, day: new Date().toISOString().slice(0, 10), page });
+const GAZETTE_CITED = `${GAZETTE.nom} (Licence Ouverte 2.0)`;
+const citeRegister = (subject, page, withGazette = false) => citation({ sources: withGazette ? `${REGISTER_CITED} et ${GAZETTE_CITED}` : REGISTER_CITED, subject, day: new Date().toISOString().slice(0, 10), page });
 
 /** The announcements without a person; the legal form is only asked for a company that has something to show. */
 async function announced(siren, options) {
@@ -301,8 +334,13 @@ export const TOOLS = {
 			} catch {
 				return toolError(REGISTER_SILENT);
 			}
-			if (found.companies.length === 0) return toolError(`No French company is registered under a name holding every word of "${name}". Check the spelling, or drop a word.`);
-			return factResult(factOfToday({ query: name, companies: found.companies, more_matches: found.more }, REGISTER), companiesText(name, found), citeRegister(`recherche du nom "${name}"`, BASE_URL));
+			const gazette = await foundInGazette(name, new Set(found.companies.map((c) => c.siren)), options);
+			if (found.companies.length === 0 && !gazette?.length) return toolError(`No French company is registered under a name holding every word of "${name}". Check the spelling, or drop a word.`);
+			// Five companies in all: what the gazette adds takes the last places.
+			const companies = found.companies.slice(0, COMPANIES_PER_NAME - (gazette?.length ?? 0));
+			const more = found.more + found.companies.length - companies.length;
+			const fact = { query: name, companies, more_matches: more, found_in_gazette: gazette };
+			return factResult(factOfToday(fact, gazette?.length ? BOTH : REGISTER), companiesText(name, { companies, more, gazette }), citeRegister(`recherche du nom "${name}"`, BASE_URL, Boolean(gazette?.length)));
 		}
 	},
 	get_french_company_profile: {
@@ -315,7 +353,8 @@ export const TOOLS = {
 				return toolError(REGISTER_SILENT);
 			}
 			if (!profile) return toolError(`No company with SIREN ${siren} is served here (sole trader, identity not public, or unknown). Do not retry.`);
-			return factResult(factOfToday(profile, REGISTER), profileText(profile), citeRegister(`${profile.name} (SIREN ${siren})`, profile.page_url));
+			const known = { ...profile, insolvency: await insolvencyOf(siren, options) };
+			return factResult(factOfToday(known, BOTH), profileText(known), citeRegister(`${profile.name} (SIREN ${siren})`, profile.page_url, true));
 		}
 	},
 	get_french_company_timeline: bySiren(timeline, '/timeline', timelineText, {
