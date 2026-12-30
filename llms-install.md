@@ -2,6 +2,13 @@
 
 auregistre is a read-only MCP server on French companies, with ten tools. No key, no account, nothing to build.
 
+Installing means writing one of the two blocks below in the MCP settings file of the client, next to the servers already there. Running the command alone installs nothing: it waits for a client.
+
+| Client | Settings file |
+| --- | --- |
+| Cline CLI | `~/.cline/data/settings/cline_mcp_settings.json` |
+| Cline in VS Code | `cline_mcp_settings.json`, opened from MCP Servers, Configure |
+
 ## Run it locally: stdio
 
 ```json
