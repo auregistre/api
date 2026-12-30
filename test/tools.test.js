@@ -304,3 +304,40 @@ test('the largest company of a name shows even ranked after the fifth', async ()
 test('a day that does not exist is refused', async () => {
 	assert.match((await call('get_french_company_announcements', { siren: ['552081317'], since: '2026-02-31' }, {})).answer.content[0].text, /not a date/);
 });
+
+const EMEIS = ROW({ siren: '401251566', nom_complet: 'EMEIS', nom_raison_sociale: 'EMEIS' });
+const GROUP = (over = {}) => ({ registre: '401251566', commercant: 'ORPEA', n: 114, last: '2024-04-26T00:00:00+00:00', ...over });
+const askOrpea = (results, row = EMEIS) =>
+	call('get_french_company_siren', { name: 'Orpea' }, { 'q=orpea': { results: [] }, 'recherche-entreprises': { results: [row] }, 'bodacc-datadila': results });
+
+test('a former name gives the company under its name of today', async () => {
+	const { answer, urls } = await askOrpea({ results: [GROUP(), GROUP({ registre: '481588549', commercant: 'ORPEA DEV' })] });
+	assertFact(answer);
+	const [found] = answer.structuredContent.fait.found_in_gazette;
+	assert.equal(found.name, 'EMEIS');
+	assert.equal(found.published_as, 'ORPEA');
+	assert.match(answer.content[0].text, /401251566 EMEIS.*published as "ORPEA", last on 2024-04-26/);
+	const gazette = new URL(urls.find((u) => u.includes('bodacc-datadila')));
+	assert.ok(!gazette.searchParams.get('where').includes('vente'), 'a sale quotes the seller too');
+});
+
+test('neither a person nor a lone announcement comes out of the gazette, a silent gazette is said', async () => {
+	const person = await askOrpea({ results: [GROUP()] }, { ...EMEIS, nature_juridique: '1000' });
+	assert.equal(person.answer.isError, true);
+	assert.equal((await askOrpea({ results: [GROUP({ n: 1 })] })).answer.isError, true);
+	const silent = await call('get_french_company_siren', { name: 'Doctolib' }, { 'recherche-entreprises': { results: [ROW()] }, 'bodacc-datadila': [503, {}] });
+	assertFact(silent.answer);
+	assert.match(silent.answer.content[0].text, /Former names could not be read/);
+	assert.equal(silent.answer.structuredContent.fait.found_in_gazette, null);
+});
+
+test('a profile says the insolvency in force, and never claims an absence it did not read', async () => {
+	const profile = async (body) =>
+		(await call('get_french_company_profile', { siren: '794598813' }, { 'recherche-entreprises': { results: [ROW()] }, ...(body ? { '/timeline': body } : {}) })).answer.content[0].text;
+	const base = { ...ENVELOPE, siren: '794598813', timeline: [], proceedings: [] };
+	assert.match(await profile({ ...base, insolvency: { status: 'liquidation', since: '2021-04-14' }, coverage: { complete: true } }), /liquidation, since 2021-04-14\. The register keeps it active/);
+	assert.match(await profile({ ...base, insolvency: null, coverage: { complete: true } }), /none in force on record/);
+	assert.match(await profile({ ...base, insolvency: null, coverage: { complete: false } }), /nothing can be said here/);
+	assert.match(await profile([503, { title: 'Upstream', status: 503 }]), /nothing can be said here/);
+	assert.match(await profile(null), /none in force on record/, 'a company the gazette never described');
+});
